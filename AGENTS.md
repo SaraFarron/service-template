@@ -67,9 +67,20 @@ def test_time_partial_is_a_fragment() -> None:
     assert "<html" not in response.text
 ```
 
-## Modules (documented, not implemented)
+## Modules
 
-A module lives in `app/modules/<name>/` with `router.py`, `models.py`, `templates/`, `tests/`, and a `MODULE.md` of 5 to 10 lines. Wire it in by adding its router to `ROUTERS` in `app/modules/registry.py`. Do not create module folders until the human asks for a module.
+A module is an optional feature that a project keeps or removes. It lives in `app/modules/<name>/` with `router.py`, `models.py`, `templates/<name>/`, `tests/`, and a `MODULE.md` of 5 to 10 lines. `MODULE.md` has a `Requires:` line that names other modules, or `none`.
+
+Module code stays in its folder. Outside it, a module touches shared files only through lines tagged `module:<name>`, so `grep -rn "module:<name>"` finds the whole footprint:
+
+- Python and TOML: a trailing `# module:<name>` comment.
+- YAML, HTML, and Jinja: a trailing comment in the file's syntax (`<!-- module:<name> -->`, `{# module:<name> #}`).
+- `.env.example`: a `# module:<name>` line directly above the variable.
+- Migrations: a `# module:<name>` line at the top of the revision file.
+
+To wire a module in, add its router import and entry to `app/modules/registry.py`, both tagged. Name its templates with the module as a prefix (`blog/list.html`). Its tests run with `make test`.
+
+To remove modules a project does not need, run the `remove-modules` skill (`.claude/skills/remove-modules/SKILL.md`). Do not create module folders until the human asks for a module.
 
 ## Deployment contract
 

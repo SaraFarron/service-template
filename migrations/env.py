@@ -5,11 +5,13 @@ from alembic import context
 from app.core.config import settings
 from app.core.db import Base, engine
 
+# A module that defines models adds one import above, tagged `# module:<name>`,
+# so autogenerate sees its tables.
+
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Import the modules that define models here, so autogenerate can see them.
 target_metadata = Base.metadata
 
 

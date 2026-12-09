@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str
+    # Module settings: one field per line, tagged `# module:<name>`.
 
 
 settings = Settings()

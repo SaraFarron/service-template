@@ -10,6 +10,7 @@ dependencies = [
     "pydantic-settings>=2.16.4",
     "sqlalchemy>=2.1.10",
     "uvicorn>=0.56.0",
+    # Module dependencies: one line each, tagged `# module:<name>`.
 ]
 
 [dependency-groups]
@@ -31,10 +32,12 @@ strict = true
 plugins = ["pydantic.mypy"]
 python_version = "3.13"
 files = ["app"]
+# Module tests live in app/modules/<name>/tests/ and are not type-checked, as with tests/.
+exclude = ["^app/modules/[^/]+/tests/"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
-testpaths = ["tests"]
+testpaths = ["tests", "app/modules"]
 
 [tool.ruff.lint.per-file-ignores]
 # Alembic's revision template imports op and sa even when a revision does not use them.
