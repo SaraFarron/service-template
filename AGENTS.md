@@ -1,0 +1,122 @@
+# AGENTS.md
+
+Read this file first. CLAUDE.md imports it.
+
+## What this repo is
+
+A bare FastAPI service with server-rendered HTML (Jinja2, htmx, Alpine.js), PostgreSQL, Alembic migrations, and a Docker Compose deploy to the VPS. A human adds features one module at a time, and agents work inside that structure.
+
+Non-goals for the bare template: no auth, admin, analytics, payments, or OAuth. Do not add a reverse proxy, Caddy, Traefik, or TLS config. The VPS provides them.
+
+Project name: the `project_name` answer in `.copier-answers.yml`.
+
+## Commands
+
+- `make check`: lint and tests. Run it before you finish any change.
+- `make lint`: ruff check, ruff format --check, and mypy (strict, `app/`).
+- `make test`: pytest. Needs no database.
+- `make dev`: dev database, CSS build, and uvicorn with reload at http://localhost:8000. Needs `.env` and Docker.
+- `make db-up`, `make db-down`: start or stop the dev database on 127.0.0.1:5432. `db-down` keeps the data.
+- `make migrate`: `alembic upgrade head` using `DATABASE_URL`.
+- `make css`: download the Tailwind CLI into `bin/` (once), then build `app/static/app.css`. Run it again after you add Tailwind classes.
+
+First time: `cp .env.example .env`. Set `POSTGRES_PASSWORD` and use the same password in `DATABASE_URL`.
+
+## Layout
+
+- `app/main.py`: creates the app, mounts `/static`, and includes the routers.
+- `app/core/config.py`: `Settings` (pydantic-settings). New settings are fields here.
+- `app/core/db.py`: `engine`, `SessionLocal`, `Base` (DeclarativeBase), and `get_db`.
+- `app/core/templates.py`: the shared `templates` object.
+- `app/routes/`: core routes, one module each: `health.py`, `pages.py`, `partials.py`.
+- `app/modules/registry.py`: `ROUTERS`, the list of module routers.
+- `app/templates/`: `base.html`, pages, and `partials/` (htmx fragments).
+- `app/styles/input.css`: Tailwind entry point. `app/static/app.css` is generated and gitignored.
+- `app/static/vendor/`: pinned htmx and Alpine.js (see Versions).
+- `migrations/`: Alembic. New revisions go in `migrations/versions/`.
+- `tests/`: pytest with FastAPI `TestClient`.
+- `scripts/entrypoint.sh`: container start (migrate, then serve).
+
+Where code goes:
+
+- A page: a route in `app/routes/pages.py` (or in a module) and a template in `app/templates/`.
+- An htmx fragment: a route in `app/routes/partials.py` and `app/templates/partials/<name>.html`.
+- A table: a model that inherits `Base`, in the module's `models.py`. Import that module in `migrations/env.py` so autogenerate sees it. Then run `uv run alembic revision --autogenerate -m "..."` and `make migrate`.
+- A setting: a field on `Settings`, with its value in `.env` (local) or `env/<name>.env` (VPS).
+
+## Patterns
+
+Route, from `app/routes/partials.py`:
+
+```python
+@router.get("/partials/time", response_class=HTMLResponse)
+def time_partial(request: Request) -> HTMLResponse:
+    now = datetime.now(UTC).strftime("%H:%M:%S UTC")
+    return templates.TemplateResponse(request, "partials/time.html", {"now": now})
+```
+
+Trigger, from `app/templates/home.html`: a button with `hx-get="/partials/time" hx-target="#time"`, and a `<div id="time">` that receives the swap.
+
+Test, from `tests/test_pages.py`:
+
+```python
+def test_time_partial_is_a_fragment() -> None:
+    response = client.get("/partials/time")
+    assert response.status_code == 200
+    assert "<html" not in response.text
+```
+
+## Modules (documented, not implemented)
+
+A module lives in `app/modules/<name>/` with `router.py`, `models.py`, `templates/`, `tests/`, and a `MODULE.md` of 5 to 10 lines. Wire it in by adding its router to `ROUTERS` in `app/modules/registry.py`. Do not create module folders until the human asks for a module.
+
+## Deployment contract
+
+The separate entrypoint repo (https://github.com/SaraFarron/entrypoint) runs Caddy on the VPS. For each project, the VPS clones this repo and runs this from the repo root, with `APP_HOST=<name>.<DOMAIN>` and `env/<name>.env` linked as `.env`:
+
+    docker compose -p <name> up -d --build --remove-orphans
+
+Here `<name>` is the project name (see above).
+
+- `docker-compose.yml` is the deploy file. Do not add `compose.override.yml`: Compose loads it on the VPS automatically. Dev-only config goes in `compose.dev.yml`, which is used only with `-f`.
+- `web` listens on port 8000, has the `caddy` and `caddy.reverse_proxy` labels, and joins the external `proxy` network.
+- `db` (PostgreSQL 17) has no `ports:`. It is on the `internal` network only, with a named volume and a healthcheck. `web` waits for it.
+- Secrets come only from `.env`. Required variables use `${VAR:?message}`, so a missing one fails the deploy.
+- Migrations run at container start: `scripts/entrypoint.sh` runs `alembic upgrade head`, then uvicorn. A failed migration stops the container.
+- Each service has a `mem_limit`.
+
+## Versions
+
+- Python 3.13 (`.python-version`), uv 0.11.30 (Dockerfile `UV_VERSION`), PostgreSQL 17 (`postgres:17-alpine`).
+- htmx 2.0.11: `htmx.org` on npm, file `dist/htmx.min.js`.
+- Alpine.js 3.17.6: `alpinejs` on npm, file `dist/cdn.min.js`, saved as `alpine.min.js`.
+- Tailwind CSS v4.3.5, standalone CLI. Pinned in both `Makefile` (`TAILWIND_VERSION`) and `Dockerfile` (`TAILWIND_VERSION`). Change both together.
+
+To update htmx or Alpine.js, replace the file in `app/static/vendor/` and update this list.
+
+## Decisions
+
+Choices made where the template spec was silent:
+
+1. `project_name` is not rendered into any file. Copier records it in `.copier-answers.yml` and the post-copy message uses it. Rendering it into `pyproject.toml` would break `uv sync` in the template repo, because copier only renders files ending in `.jinja`, and a `{{ project_name }}` placeholder is not a valid package name.
+2. Dev database: `compose.dev.yml` takes `POSTGRES_PASSWORD` from `.env`. The Makefile does not set `DATABASE_URL`, so `.env` is the single source. Settings reads `.env` through pydantic-settings.
+3. `database_url` has no default. `tests/conftest.py` sets a local default so `make test` runs without `.env`.
+4. Python is pinned to 3.13 with `.python-version` and `requires-python = "==3.13.*"`.
+5. Ruff rules E, F, I, B, UP, default line length. Migration revisions ignore F401, because Alembic's template imports `op` and `sa` even when unused.
+6. mypy strict on `app/`, with the pydantic plugin (needed for `Settings()`). Tests are not type-checked.
+7. Tests use starlette `TestClient`, which needs `httpx2` (starlette 1.x no longer accepts `httpx`).
+8. The Tailwind input is `app/styles/input.css`, which is not in the layout. The output is minified in every mode. `make css` picks the binary for the local OS and architecture. The Dockerfile uses linux-x64 only, which is the VPS architecture.
+9. `make dev` depends on `.env`, `css`, and `db-up`. `make css` downloads the binary only when `bin/tailwindcss` is missing.
+10. `db-down` does not pass `-v`, so dev data survives.
+11. `mem_limit: 512m` on both `web` and `db`. The `internal` network is a plain bridge, as in the reference shape.
+12. Dockerfile: four stages. `css` builds the CSS, `uv` is the pinned uv image, `deps` runs `uv sync --frozen --no-dev`, and the final stage is the runtime. The runtime user is `app` (uid 10001). Versions are build args. The entrypoint path is relative, as specified.
+13. `.dockerignore` excludes `.env*`, tests, `bin/`, caches, and the generated CSS, which the css stage rebuilds.
+14. The entrypoint runs uvicorn without `--proxy-headers` or `--forwarded-allow-ips`, as specified. Uvicorn trusts forwarded headers only from 127.0.0.1 by default. Add the flags if redirects or generated URLs need the public scheme.
+15. Alembic: generated by `alembic init`, with `alembic.ini` trimmed to the working settings. `env.py` takes the URL from settings and uses `Base.metadata`. The revision template uses `Sequence` and `X | None` hints. Baseline revision `a9d277ef59b0` is empty.
+16. Core routes are included directly in `main.py`. Only module routers go through the registry.
+17. The home page holds only the htmx example. Alpine.js is loaded, but no example uses it.
+18. `hx-boost` is on `<body>`. Alpine initializes components in swapped content through its MutationObserver.
+19. `app/core/` and `app/routes/` have no `__init__.py`, as in the layout. They are namespace packages under `app`.
+20. `copier.yml` replaces copier's default `_exclude`, so the defaults are repeated there. Local artifacts (`.venv`, `bin`, caches, `.env`, generated CSS) are excluded from generated projects.
+21. `README.md` is shared by the template and generated projects. It is plain Markdown, so GitHub renders it in the template repo.
+22. `.copier-answers.yml.jinja` is a file outside the layout. Copier writes the answers file only when the template ships it, and `copier update` needs that file.
