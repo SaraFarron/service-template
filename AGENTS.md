@@ -31,7 +31,8 @@ First time: `cp .env.example .env`. Set `POSTGRES_PASSWORD` and use the same pas
 - `app/routes/`: core routes, one module each: `health.py`, `pages.py`, `partials.py`.
 - `app/modules/registry.py`: `ROUTERS`, the list of module routers.
 - `app/templates/`: `base.html`, pages, and `partials/` (htmx fragments).
-- `app/styles/input.css`: Tailwind entry point. `app/static/app.css` is generated and gitignored.
+- `app/styles/input.css`: Tailwind entry point, with the daisyUI plugin and its themes. `app/static/app.css` is generated and gitignored.
+- `app/styles/vendor/daisyui.mjs`: pinned daisyUI plugin (see Versions).
 - `app/static/vendor/`: pinned htmx and Alpine.js (see Versions).
 - `migrations/`: Alembic. New revisions go in `migrations/versions/`.
 - `tests/`: pytest with FastAPI `TestClient`.
@@ -91,8 +92,9 @@ Here `<name>` is the project name (see above).
 - htmx 2.0.11: `htmx.org` on npm, file `dist/htmx.min.js`.
 - Alpine.js 3.17.6: `alpinejs` on npm, file `dist/cdn.min.js`, saved as `alpine.min.js`.
 - Tailwind CSS v4.3.5, standalone CLI. Pinned in both `Makefile` (`TAILWIND_VERSION`) and `Dockerfile` (`TAILWIND_VERSION`). Change both together.
+- daisyUI 5.8.3, standalone `daisyui.mjs` in `app/styles/vendor/`, loaded by `@plugin` in `input.css`.
 
-To update htmx or Alpine.js, replace the file in `app/static/vendor/` and update this list.
+To update htmx or Alpine.js, replace the file in `app/static/vendor/` and update this list. To update daisyUI, replace `app/styles/vendor/daisyui.mjs` from the GitHub release and update this list.
 
 ## Decisions
 
@@ -120,3 +122,4 @@ Choices made where the template spec was silent:
 20. `copier.yml` replaces copier's default `_exclude`, so the defaults are repeated there. Local artifacts (`.venv`, `bin`, caches, `.env`, generated CSS) are excluded from generated projects.
 21. `README.md` is shared by the template and generated projects. It is plain Markdown, so GitHub renders it in the template repo.
 22. `.copier-answers.yml.jinja` is a file outside the layout. Copier writes the answers file only when the template ships it, and `copier update` needs that file.
+23. daisyUI is the component and theme layer. The themes are generic built-ins, `light` (default) and `dark` (`prefers-color-scheme`), so no brand's look is copied. Switch themes in the `@plugin` block of `app/styles/input.css`. Use daisyUI classes (`btn`, `card`) and theme colors (`bg-base-100`, `text-base-content`), not hard-coded palette colors, so a theme change restyles the whole app.
