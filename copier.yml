@@ -17,6 +17,7 @@ _exclude:
   - .ruff_cache
   - .env
   - app/static/app.css
+  - prompts
 _message_after_copy: |
 
     Created {{ project_name }}. Next steps:

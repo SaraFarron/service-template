@@ -4,6 +4,7 @@ from alembic import context
 
 from app.core.config import settings
 from app.core.db import Base, engine
+from app.modules.auth import models  # noqa: F401  # module:auth
 
 # A module that defines models adds one import above, tagged `# module:<name>`,
 # so autogenerate sees its tables.

@@ -9,6 +9,7 @@
     <script src="/static/vendor/alpine.min.js" defer></script>
   </head>
   <body hx-boost="true" class="bg-base-200 text-base-content antialiased">
+    <div id="auth-nav" hx-get="/partials/auth/nav" hx-trigger="load" hx-swap="outerHTML"></div> <!-- module:auth -->
     {% block content %}{% endblock %}
   </body>
 </html>

@@ -10,6 +10,16 @@ class Settings(BaseSettings):
 
     database_url: str
     # Module settings: one field per line, tagged `# module:<name>`.
+    auth_jwt_secret: str  # module:auth
+    auth_public_url: str  # module:auth
+    auth_access_minutes: int = 15  # module:auth
+    auth_refresh_days: int = 30  # module:auth
+    auth_session_days: int = 14  # module:auth
+    auth_cookie_secure: bool = True  # module:auth
+    github_client_id: str | None = None  # module:auth
+    github_client_secret: str | None = None  # module:auth
+    google_client_id: str | None = None  # module:auth
+    google_client_secret: str | None = None  # module:auth
 
 
 settings = Settings()

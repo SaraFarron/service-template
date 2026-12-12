@@ -11,6 +11,8 @@ services:
         required: false
     environment:
       DATABASE_URL: postgresql+psycopg://app:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/app
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?set AUTH_JWT_SECRET}  # module:auth
+      AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:?set AUTH_PUBLIC_URL}  # module:auth
     depends_on:
       db:
         condition: service_healthy
